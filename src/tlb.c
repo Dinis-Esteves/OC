@@ -65,7 +65,7 @@ va_t get_oldest_tlbl1_address() {
     va_t oldest_address = 0;
     uint64_t oldest_time = UINT64_MAX;
     for (size_t i = 0; i < TLB_L1_SIZE; i++) {
-        if (tlb_l1[i].last_access < oldest_time) {
+        if (tlb_l1[i].valid && tlb_l1[i].last_access < oldest_time) {
             oldest_time = tlb_l1[i].last_access;
             oldest_address = tlb_l1[i].virtual_page_number;
         }
@@ -73,6 +73,22 @@ va_t get_oldest_tlbl1_address() {
     return oldest_address;
 }
 
+void remove_entry_L1(va_t virtual_page_number) {
+    for (size_t i = 0; i < TLB_L1_SIZE; i++) {
+        if (tlb_l1[i].valid && tlb_l1[i].virtual_page_number == virtual_page_number) {
+            tlb_l1[i].valid = false;
+
+            // Write back to DRAM if dirty
+            if (tlb_l1[i].dirty) {
+                pa_dram_t dram_address = tlb_l1[i].physical_page_number << PAGE_SIZE_BITS;
+                tlb_l1[i].dirty = false;
+                write_back_tlb_entry(dram_address);
+            }
+
+            return;
+        }
+    }
+}
 void tlbl1_add(va_t virtual_page_number, pa_dram_t physical_page_number, op_t op) {
     for (size_t i = 0; i < TLB_L1_SIZE; i++) {
         if (!tlb_l1[i].valid) {
@@ -87,26 +103,32 @@ void tlbl1_add(va_t virtual_page_number, pa_dram_t physical_page_number, op_t op
 
     // Handle full TLB
     va_t oldest_vpn = get_oldest_tlbl1_address();
-    tlb_invalidate(oldest_vpn);
+    remove_entry_L1(oldest_vpn);
     tlbl1_add(virtual_page_number, physical_page_number, op);
 }
 
+
+
 void tlb_invalidate(va_t virtual_page_number) {
+    increment_time(TLB_L1_LATENCY_NS);
     for (size_t i = 0; i < TLB_L1_SIZE; i++) {
         if (tlb_l1[i].valid && tlb_l1[i].virtual_page_number == virtual_page_number) {
-            
-            tlb_l1[i].valid = false;
 
-            // Write back to DRAM if dirty
+            // If dirty, write back before invalidating
             if (tlb_l1[i].dirty) {
                 pa_dram_t dram_address = tlb_l1[i].physical_page_number << PAGE_SIZE_BITS;
                 write_back_tlb_entry(dram_address);
+
             }
+
+            tlb_l1[i].valid = false;
+            tlb_l1[i].dirty = false;
 
             return;
         }
     }
 }
+
 
 pa_dram_t tlb_translate(va_t virtual_address, op_t op) {
     increment_time(TLB_L1_LATENCY_NS);

@@ -393191,12 +393191,12 @@ PTE found (VA=fffe000 VPN=fffe PA=ffff000)
 ***** Page fault! *****
 ***** Evicting dirty page 0 to disk *****
 [13169336] W Disk[babe00000000]
-[14169336] R DRAM[0]
-[14169436] W DRAM[0]
+[14169337] R DRAM[0]
+[14169437] W DRAM[0]
 PTE found (VA=ffff000 VPN=ffff PA=0)
-[14169536] W DRAM[ffe0000]
-[14169636] W DRAM[0]
-Elapsed: 14169636 ns
+[14169537] W DRAM[ffe0000]
+[14169637] W DRAM[0]
+Elapsed: 14169637 ns
 Total instructions executed: 65536
 Total page faults: 65536
 Total page evictions: 1
