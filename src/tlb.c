@@ -54,6 +54,27 @@ void tlb_init() {
 /* ABSTRACT TLB OPERATION FUNCTIONS */
 
 /*
+* Searches for a entry in the given TLB.
+* Arguments:
+* - virtual_page_number: The virtual page number to search for.
+* - op: The operation type (read or write).
+* - tlb: The TLB array to search in.
+* - tlb_size: The size of the TLB array.
+*/
+tlb_entry_t* tlb_search_abs(va_t virtual_page_number, op_t op, tlb_entry_t* tlb, size_t tlb_size) {
+    for (size_t i = 0; i < tlb_size; i++) {
+        if (tlb[i].valid && tlb[i].virtual_page_number == virtual_page_number) {
+            if (op == OP_WRITE) {
+                tlb[i].dirty = true;
+            }
+            tlb[i].last_access = get_time();
+            return &tlb[i];
+        }
+    }
+    return NULL;
+}
+
+/*
 * Sets the dirty bit of a TLB entry if it exists in the given TLB.
 * Arguments:
 * - virtual_page_number: The virtual page number to search for.
@@ -104,7 +125,15 @@ bool remove_entry_abs(va_t virtual_page_number, tlb_entry_t* tlb, size_t tlb_siz
                 if (tlb_size != TLB_L1_SIZE) {
                     write_back_tlb_entry(tlb[i].physical_page_number << PAGE_SIZE_BITS);
                 } else {
-                    set_page_dirty_abs(tlb[i].virtual_page_number, tlb_l2, TLB_L2_SIZE);
+
+                    // finds the page in L2
+                    if (tlb_search_abs(tlb[i].virtual_page_number, OP_WRITE, tlb_l2, TLB_L2_SIZE) != NULL) {
+                        set_page_dirty_abs(tlb[i].virtual_page_number, tlb_l2, TLB_L2_SIZE);
+                    }
+                    // If the page is not in L2, write it back to memory
+                    else {
+                        write_back_tlb_entry(tlb[i].physical_page_number << PAGE_SIZE_BITS);
+                    }
                 }
             }
 
@@ -142,27 +171,6 @@ void tlb_add_abs(va_t virtual_page_number, pa_dram_t physical_page_number, op_t 
     va_t oldest_vpn = get_oldest_address_abs(tlb, tlb_size);
     remove_entry_abs(oldest_vpn, tlb, tlb_size); 
     tlb_add_abs(virtual_page_number, physical_page_number, op, tlb, tlb_size);
-}
-
-/*
-* Searches for a entry in the given TLB.
-* Arguments:
-* - virtual_page_number: The virtual page number to search for.
-* - op: The operation type (read or write).
-* - tlb: The TLB array to search in.
-* - tlb_size: The size of the TLB array.
-*/
-tlb_entry_t* tlb_search_abs(va_t virtual_page_number, op_t op, tlb_entry_t* tlb, size_t tlb_size) {
-    for (size_t i = 0; i < tlb_size; i++) {
-        if (tlb[i].valid && tlb[i].virtual_page_number == virtual_page_number) {
-            if (op == OP_WRITE) {
-                tlb[i].dirty = true;
-            }
-            tlb[i].last_access = get_time();
-            return &tlb[i];
-        }
-    }
-    return NULL;
 }
 
 /* Public TLB Functions */
